@@ -1,0 +1,22 @@
+{
+  "bundleid": "dev.nakamadevs.mac-scope",
+  "pulse": { "src": "mac-scope", "args": ["--alfred"], "now": true, "interval": 4, "intervalmode": "delay" },
+  "window": {
+    "title": "Mac Scope",
+    "padding": 12,
+    "size": { "width": 840, "height": 720 },
+    "root": {
+      "type": "view", "layout": "border",
+      "spacing": 8,
+      "components": [{
+        "type": "progress", "id": "cpuBar", "progress": 0,
+        "constraints": { "region": "top" }
+      }, {
+        "id": "report", "type": "markdownarea",
+        "constraints": { "region": "centre" },
+        "behaviour": { "scroll": "auto", "mode": "replace" },
+        "text": "# Mac Scope\n\nSampling CPU, memory and disk activity…"
+      }]
+    }
+  }
+}

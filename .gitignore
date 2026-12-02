@@ -1,0 +1,7 @@
+.build/
+bin/
+MacScope.alfredui/mac-scope
+*.jsonl
+snapshot.json
+samples.json
+.DS_Store

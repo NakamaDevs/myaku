@@ -1,0 +1,46 @@
+[tools]
+python = "3.14.6"
+
+[tasks.doctor]
+description = "Check macOS and the Apple compiler toolchain"
+run = "sh scripts/doctor.sh"
+
+[tasks.build]
+description = "Compile the CLI and embed it in the Alfred UI package"
+depends = ["doctor"]
+run = "sh build.sh"
+
+[tasks.setup]
+description = "Check prerequisites and build everything locally"
+depends = ["build"]
+run = "echo 'Mac Scope is ready. Run: mise run'"
+
+[tasks.default]
+description = "Build and launch the live Alfred 6 monitor"
+alias = ["ui"]
+depends = ["setup"]
+run = "sh launch-ui.sh"
+
+[tasks.snapshot]
+description = "Print one JSON snapshot to stdout"
+depends = ["build"]
+run = "./bin/mac-scope"
+
+[tasks.watch]
+description = "Stream JSONL samples until Ctrl-C"
+depends = ["build"]
+run = "./bin/mac-scope --watch"
+
+[tasks.report]
+description = "Print a readable Markdown snapshot"
+depends = ["build"]
+run = "./bin/mac-scope --markdown"
+
+[tasks.test]
+description = "Validate native counter units, JSON, streaming and UI actions"
+depends = ["build"]
+run = [
+  "xcrun clang -O2 Sources/Counters.c tests/counters.c -o .build/test-counters",
+  ".build/test-counters",
+  "python3 tests/smoke.py",
+]
