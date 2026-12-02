@@ -1,14 +1,16 @@
 # Myaku
 
-Myaku (脈, “pulse”) is a local Mac resource monitor that lives inside Alfred 6. Type `myaku` in Alfred and press Return. A compiled Swift CLI with a C bridge to Mach, sysctl and libproc provides the same metrics as JSON. No runtime dependencies, daemon, network requests, root requirement, or process control. Sampling runs only while requested.
+Myaku (脈, “pulse”) helps you see what's keeping your Mac busy. Open Alfred, type `myaku`, and press Return to see CPU use, memory pressure, swap activity, and the processes doing the work. You can also get the same readings as JSON from the terminal.
+
+It reads local macOS counters. It doesn't send data anywhere, run a background service, require root, or stop processes.
 
 ![Myaku inside Alfred 6, showing system metrics and processes ranked by CPU usage](docs/images/myaku-cpu.jpg)
 
-CPU ranking in the native Alfred panel. Memory and Writes change the process ranking; the values shown are one captured sample.
+The screenshot shows processes sorted by CPU use. Choose Memory or Writes to change the order. These are readings from one moment, not example values.
 
 ## Quick start
 
-Requires macOS, [mise](https://mise.jdx.dev/), and Xcode or Apple's Command Line Tools (`xcode-select --install`). The graphical monitor also requires Alfred 6. The CLI works independently of Alfred.
+You'll need macOS, [mise](https://mise.jdx.dev/), and Xcode or Apple's Command Line Tools (`xcode-select --install`). The Alfred view needs Alfred 6 with Powerpack. The CLI works without Alfred.
 
 ```sh
 git clone https://github.com/nakamadevs/myaku.git
@@ -19,7 +21,7 @@ mise run setup
 mise run
 ```
 
-`mise install` installs the pinned Python used for packaging, installation and validation. Swift, Clang and the macOS SDK come from the Apple toolchain. `mise run setup` checks the toolchain, builds the CLI, and installs the keyword workflow directly in Alfred. Then open Alfred, type `myaku`, and press Return. `mise run` (also `mise run ui`) installs or updates the workflow and triggers it inside Alfred in one task.
+`mise install` sets up Python for the installer and tests. Swift, Clang, and the macOS SDK come from your Apple developer tools. `mise run setup` builds Myaku and installs the workflow. After that, type `myaku` in Alfred. You can also use `mise run` to build, install or update, and open it in one go.
 
 ```sh
 mise run --quiet snapshot > snapshot.json
@@ -30,29 +32,29 @@ mise run install  # Install or update the Alfred workflow (alias: mise run updat
 mise run package # Produce dist/Myaku.alfredworkflow for manual import
 ```
 
-Task diagnostics go to stderr; snapshot/watch stdout contains only JSON/JSONL. Exports remain local and are ignored by Git.
+Build and task messages go to stderr, so they won't get mixed into your JSON exports. The example export files stay local and are ignored by Git.
 
-Default snapshot takes approximately one second. Watch retains a baseline in memory and emits one JSON object per sample, about once per second plus collection overhead. Alfred samples for one second, then waits four seconds before the next sample. It measures those sampling windows, not all activity between refreshes. There is no background history unless you record JSONL yourself.
+A snapshot takes about a second. Watch mode keeps the previous reading in memory and writes a JSON line about once a second, plus the time spent collecting counters. Alfred takes a one-second sample, then waits four seconds before sampling again. Activity between those windows can be missed. To keep a history, record the JSONL stream.
 
-`--alfred` emits Alfred JSON Actions, separate from the versioned telemetry schema. Errors go to stderr and return nonzero; Alfred also receives a visible failure message.
+`--alfred` returns instructions for updating the Alfred view. The default CLI output is the metrics JSON. If sampling fails, the CLI reports the error and exits with a nonzero status; the Alfred view shows the failure too.
 
-The native dashboard has CPU / Memory / Writes segmented controls (also `⌘1`, `⌘2`, `⌘3`). Each changes the process ranking and keeps the selected ranking for later refreshes. A fresh one-second sampling window is collected when switching, so results take approximately one second to arrive. The table shows the top eight readable processes; scroll to see the remaining rows. Memory is the initial ranking.
+Use CPU, Memory, or Writes to sort the process list, or press `⌘1`, `⌘2`, or `⌘3`. Switching takes about a second because Myaku collects a new sample. The choice stays selected on later refreshes. The list starts sorted by memory and shows up to eight processes whose counters Myaku could read; scroll to see rows below the visible area.
 
-The layout began with a Claude Design concept and was simplified after hands-on feedback, using the restrained grouping and selected states of shadcn/ui as a reference. Rendering remains native Alfred UI; React and shadcn are not runtime dependencies. `scripts/ui.py` generates the checked-in UI JSON for development.
+Claude Design helped with the first layout. We simplified it after trying it in Alfred, taking cues from shadcn/ui's tab controls. Alfred still draws the interface using its native components. There's no React or shadcn runtime. If you're changing the layout, `scripts/ui.py` generates the checked-in UI JSON.
 
 ## Use inside Alfred
 
-Requires Alfred 6 with Powerpack workflow access. `mise run install` builds, packages, and installs or updates the workflow by its bundle ID (`dev.nakamadevs.myaku`). It uses Alfred's default workflows directory or its configured sync folder. Set `ALFRED_WORKFLOWS_DIR` for a custom workflows directory. An unrecognized target or duplicate installation causes an error rather than an overwrite.
+Run `mise run install` whenever you want to install or update the workflow. The installer finds Myaku by its bundle ID (`dev.nakamadevs.myaku`), including copies you imported manually. It uses Alfred's default workflows directory or configured sync folder. Set `ALFRED_WORKFLOWS_DIR` if yours lives elsewhere. It stops if it finds duplicate copies or can't identify the target as Myaku.
 
-Updates back up the previous workflow under `.build/workflow-backups/`, preserve its disabled state, variables and user-added files, and replace only managed metadata and UI files. Keyword and UI object definitions are maintained by the installer. Other workflows are untouched. A manually imported Myaku workflow is also found by bundle ID and updated.
+Before an update, the installer saves a backup under `.build/workflow-backups/`. It keeps your variables, disabled state, and files you've added, but replaces Myaku's keyword, UI definitions, and collector. It leaves other workflows alone.
 
-For manual installation, run `mise run package` and open `dist/Myaku.alfredworkflow`. The workflow includes a `myaku` keyword and a `show` external trigger, both connected to an Alfred UI object configured to open within Alfred. `mise run` uses Alfred's documented external-trigger URL.
+To import it manually, run `mise run package` and open `dist/Myaku.alfredworkflow`. Both the `myaku` keyword and the `show` external trigger open the view inside Alfred. `mise run` calls that external trigger.
 
-`mise run standalone` is an optional development preview in Alfred's external UI host. If Alfred is installed elsewhere, set `ALFRED_APP_PATH` to its `.app` path for that preview.
+For development, `mise run standalone` opens the same UI in Alfred's separate host window. Set `ALFRED_APP_PATH` to Alfred's `.app` path if it isn't in `/Applications/Alfred 6.app`.
 
 ## Architecture
 
-Alfred owns the interface and its refresh lifecycle. A short-lived collector samples macOS counters and returns data; there is no monitoring daemon or network service.
+Alfred draws the view and asks for new readings. Each request starts the Swift collector, which calls a small C bridge to read macOS counters. It returns the result and exits.
 
 ```mermaid
 flowchart TD
@@ -71,7 +73,7 @@ flowchart TD
     Install --> Workflow
 ```
 
-Each UI refresh measures a new interval. Switching rankings passes an explicit sort argument to the collector, so later refreshes retain that ranking.
+When you change the sort order, Alfred passes that choice directly to the collector. Later refreshes use the same argument.
 
 ```mermaid
 sequenceDiagram
@@ -104,15 +106,15 @@ sequenceDiagram
 - Process names are supplied by macOS and may be truncated. Full command lines and environment variables are intentionally not collected.
 - GPU utilization, GPU memory attribution, thermal throttling, device queue/latency, historical charts, and application-family grouping are not implemented. No privilege escalation or `powermetrics` is attempted.
 
-## Validation
+## Checks
 
 Run `mise run test`.
 
-The native check compares measured process CPU time against `getrusage` during a bounded 0.15 CPU-second workload; it catches the Apple Silicon time-unit error. The smoke check verifies telemetry shape, finite nonnegative rates, UI actions, each sort button's exact pulse arguments and resulting row order, and two streaming samples. Run in a normal terminal for full counter access; agent sandboxes may deny some counters.
+The CPU test runs a small workload for 0.15 CPU-seconds and compares Myaku's reading with `getrusage`. This catches a useful trap: Apple Silicon reports these CPU counters in Mach ticks, so treating them as nanoseconds gives the wrong answer. Other tests check JSON output, rates, UI updates, the arguments wired to each sort button, row order, and streaming output. Run them in a normal terminal; an agent sandbox can block some counters.
 
-One local `/usr/bin/time -l` snapshot measured 1.02 seconds elapsed, 0.01 seconds user CPU, 0.01 seconds system CPU, and 12.5 MiB maximum resident size. This measures the collector, not the Alfred rendering host, and is a single sample rather than a sustained benchmark.
+In one local `/usr/bin/time -l` run, a snapshot took 1.02 seconds, used 0.01 seconds each of user and system CPU, and peaked at 12.5 MiB resident memory. That's one collector run, not a sustained benchmark or a measurement of Alfred's rendering cost.
 
-The CLI and Alfred host were verified locally on macOS 27 with Alfred 6.0.4. Rankings show measured resource use; they do not prove a leak or a single root cause of a slowdown. The tool does not stop processes or services.
+We've tried the CLI and Alfred view on macOS 27 with Alfred 6.0.4. The readings can help you decide what to investigate. They don't establish that a process is leaking memory or causing a slowdown.
 
 ## References
 
