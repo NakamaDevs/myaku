@@ -103,7 +103,57 @@ func markdown(_ r: [String: Any]) -> String {
     text += (r["warnings"] as! [String]).map { "- " + $0 }.joined(separator: "\n")
     return text
 }
-let args = Array(CommandLine.arguments.dropFirst())
+func alfredActions(_ r: [String: Any], sortKey: String) -> [String: Any] {
+    let cpu = r["cpu"] as! [String: Any], mem = r["memory"] as! [String: Any], coverage = r["coverage"] as! [String: Any]
+    let rows = r["processes"] as! [[String: Any]]
+    func n(_ value: Any?) -> Double { (value as? NSNumber)?.doubleValue ?? 0 }
+    let key = sortKey
+    let pressure = mem["pressure"] as! String
+    let colour = pressure == "critical" ? "systemRedColor" : pressure == "warning" ? "systemOrangeColor" : "systemTealColor"
+    let status = pressure == "warning" ? "Memory under pressure" : pressure == "critical" ? "Memory pressure is critical" : pressure == "normal" ? "Memory pressure is normal" : "Memory pressure unavailable"
+    let writes = rows.reduce(0.0) { $0 + n($1["disk_write_bytes_per_second"]) }
+    let sorted = rows.sorted {
+        let a = n($0[key]), b = n($1[key])
+        return a == b ? ($0["pid"] as! Int32) < ($1["pid"] as! Int32) : a > b
+    }.prefix(8)
+    let data: [[String: Any]] = sorted.map { row in
+        ["uid": String(row["pid"] as! Int32), "processName.text": row["name"]!, "processName.tooltip": "\(row["name"]!) · PID \(row["pid"]!)",
+         "processPID.text": String(row["pid"] as! Int32), "processMemory.text": gib(n(row["footprint_bytes"])),
+         "processCPU.text": row["cpu_percent"] is NSNull ? "—" : String(format: "%.1f%%", n(row["cpu_percent"])),
+         "processWrites.text": row["disk_write_bytes_per_second"] is NSNull ? "—" : String(format: "%.2f", n(row["disk_write_bytes_per_second"]) / 1048576)]
+    }
+    let formatter = DateFormatter(); formatter.dateFormat = "HH:mm:ss"
+    let sampled = String(format: "%.1fs window", n(r["sample_seconds"]))
+    var ids: [String: Any] = [
+        "statusTitle": ["text": status, "colour": colour],
+        "statusDetail": ["text": pressure == "warning" || pressure == "critical" ? "Check large footprints and swap traffic below." : "A snapshot of activity, not a diagnosis."],
+        "cpuValue": ["text": String(format: "%.0f%%", n(cpu["busy_percent"]))],
+        "cpuBar": ["progress": n(cpu["busy_percent"]) / 100, "colour": "labelColor"],
+        "cpuDetail": ["text": "\(cpu["logical_cores"]!) logical cores"],
+        "memoryValue": ["text": gib(n(mem["compressed_physical_bytes"]))],
+        "memoryBar": ["progress": n(mem["compressed_physical_bytes"]) / max(1, n(mem["total_bytes"])), "colour": colour],
+        "memoryDetail": ["text": "of \(gib(n(mem["total_bytes"]))) RAM"],
+        "swapValue": ["text": mem["swap_used_bytes"] is NSNull ? "—" : gib(n(mem["swap_used_bytes"]))],
+        "swapDetail": ["text": String(format: "↓ %.1f  ↑ %.1f MiB/s", n(mem["swapin_bytes_per_second"]) / 1048576, n(mem["swapout_bytes_per_second"]) / 1048576)],
+        "writesValue": ["text": String(format: "%.1f MiB/s", writes / 1048576)],
+        "writesDetail": ["text": "readable processes only"],
+        "processes": ["data": ["type": "basic", "src": data]],
+        "processTitle": ["text": "Processes · \(key == "cpu_percent" ? "CPU" : key == "footprint_bytes" ? "memory" : "writes") ↓"],
+        "coverage": ["text": "\(coverage["readable_processes"]!) / \(coverage["enumerated_processes"]!) processes · \(coverage["excluded_processes"]!) inaccessible or exited"],
+        "liveStatus": ["text": "Updated \(formatter.string(from: Date()))"],
+        "sampleNote": ["text": "\(sampled) · refresh ≈5s · GPU unavailable"],
+    ]
+    for (id, sort) in [("sortMemory", "footprint_bytes"), ("sortCPU", "cpu_percent"), ("sortWrites", "disk_write_bytes_per_second")] {
+        ids[id] = ["contenttintcolour": key == sort ? "labelColor" : "secondaryLabelColor", "font": ["size": 12, "weight": key == sort ? "semibold" : "regular"]]
+        ids[id + "Tab"] = ["background": key == sort ? "controlBackgroundColor" as Any : NSNull(), "border": ["width": key == sort ? 1 : 0, "colour": "separatorColor"]]
+    }
+    return ["update": ["ids": ids]]
+}
+let originalArgs = Array(CommandLine.arguments.dropFirst())
+let sortKeys = ["footprint_bytes", "cpu_percent", "disk_write_bytes_per_second"]
+let explicitSort = originalArgs.count == 2 && originalArgs[0] == "--alfred" && sortKeys.contains(originalArgs[1])
+let sortKey = explicitSort ? originalArgs[1] : "footprint_bytes"
+let args = explicitSort ? ["--alfred"] : originalArgs
 let valid = ["--help", "--watch", "--alfred", "--markdown"]
 if args.contains(where: { !valid.contains($0) }) || Set(args).count != args.count || args.filter({ $0 != "--help" }).count > 1 {
     fputs("Use myaku [--watch | --alfred | --markdown | --help]\n", stderr); exit(2)
@@ -118,14 +168,13 @@ do {
         let after = try takeSample()
         let result = report(before, after)
         if args.contains("--alfred") {
-            let cpu = result["cpu"] as! [String: Any]
-            print(try encode(["update": ["ids": ["report": ["text": markdown(result), "behaviour": ["mode": "replace"]], "cpuBar": ["progress": (cpu["busy_percent"] as! Double) / 100]]]]))
+            print(try encode(alfredActions(result, sortKey: sortKey)))
         } else if args.contains("--markdown") { print(markdown(result)) }
         else { print(try encode(result, pretty: !args.contains("--watch"))) }
         fflush(stdout)
         before = after
     } while args.contains("--watch")
 } catch {
-    if args.contains("--alfred"), let json = try? encode(["update": ["ids": ["report": ["text": "# Sampling failed\n\n\(error.localizedDescription)"]]]]) { print(json) }
+    if args.contains("--alfred"), let json = try? encode(["update": ["ids": ["statusTitle": ["text": "Sampling failed", "colour": "systemRedColor"], "statusDetail": ["text": error.localizedDescription], "liveStatus": ["text": "● OFFLINE"], "sampleNote": ["text": "Last values may be stale. Retrying on the next refresh."]]]]) { print(json) }
     fputs("myaku: \(error)\n", stderr); exit(1)
 }

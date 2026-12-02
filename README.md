@@ -32,6 +32,10 @@ Default snapshot takes approximately one second. Watch retains a baseline in mem
 
 `--alfred` emits Alfred JSON Actions, separate from the versioned telemetry schema. Errors go to stderr and return nonzero; Alfred also receives a visible failure message.
 
+The native dashboard has CPU / Memory / Writes segmented controls (also `⌘1`, `⌘2`, `⌘3`). Each changes the process ranking and keeps the selected ranking for later refreshes. A fresh one-second sampling window is collected when switching, so results take approximately one second to arrive. The table shows the top eight readable processes; scroll to see the remaining rows. Memory is the initial ranking.
+
+The layout began with a Claude Design concept and was simplified after hands-on feedback, using the restrained grouping and selected states of shadcn/ui as a reference. Rendering remains native Alfred UI; React and shadcn are not runtime dependencies. `scripts/ui.py` generates the checked-in UI JSON for development.
+
 ## Use inside Alfred
 
 Requires Alfred 6 with Powerpack workflow access. `mise run install` builds, packages, and installs or updates the workflow by its bundle ID (`dev.nakamadevs.myaku`). It uses Alfred's default workflows directory or its configured sync folder. Set `ALFRED_WORKFLOWS_DIR` for a custom workflows directory. An unrecognized target or duplicate installation causes an error rather than an overwrite.
@@ -56,7 +60,7 @@ For manual installation, run `mise run package` and open `dist/Myaku.alfredworkf
 
 Run `mise run test`.
 
-The native check compares measured process CPU time against `getrusage` during a bounded 0.15 CPU-second workload; it catches the Apple Silicon time-unit error. The smoke check verifies telemetry shape, finite nonnegative rates, UI actions, and two streaming samples. Run in a normal terminal for full counter access; agent sandboxes may deny some counters.
+The native check compares measured process CPU time against `getrusage` during a bounded 0.15 CPU-second workload; it catches the Apple Silicon time-unit error. The smoke check verifies telemetry shape, finite nonnegative rates, UI actions, each sort button's exact pulse arguments and resulting row order, and two streaming samples. Run in a normal terminal for full counter access; agent sandboxes may deny some counters.
 
 One local `/usr/bin/time -l` snapshot measured 1.02 seconds elapsed, 0.01 seconds user CPU, 0.01 seconds system CPU, and 12.5 MiB maximum resident size. This measures the collector, not the Alfred rendering host, and is a single sample rather than a sustained benchmark.
 

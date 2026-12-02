@@ -1,22 +1,859 @@
 {
   "bundleid": "dev.nakamadevs.myaku",
-  "pulse": { "src": "myaku", "args": ["--alfred"], "now": true, "interval": 4, "intervalmode": "delay" },
+  "pulse": {
+    "src": "myaku",
+    "args": [
+      "--alfred",
+      "footprint_bytes"
+    ],
+    "now": true,
+    "interval": 4,
+    "intervalmode": "delay"
+  },
   "window": {
     "title": "Myaku",
-    "padding": 12,
-    "size": { "width": 840, "height": 720 },
+    "padding": 16,
+    "size": {
+      "width": 680,
+      "height": 620
+    },
     "root": {
-      "type": "view", "layout": "border",
-      "spacing": 8,
-      "components": [{
-        "type": "progress", "id": "cpuBar", "progress": 0,
-        "constraints": { "region": "top" }
-      }, {
-        "id": "report", "type": "markdownarea",
-        "constraints": { "region": "centre" },
-        "behaviour": { "scroll": "auto", "mode": "replace" },
-        "text": "# Myaku\n\nSampling CPU, memory and disk activity…"
-      }]
+      "type": "view",
+      "layout": "border",
+      "components": [
+        {
+          "type": "view",
+          "layout": "inline",
+          "components": [
+            {
+              "type": "view",
+              "layout": "border",
+              "components": [
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "components": [
+                    {
+                      "type": "label",
+                      "text": "Myaku",
+                      "font": {
+                        "size": 16,
+                        "weight": "semibold"
+                      },
+                      "colour": "labelColor"
+                    },
+                    {
+                      "type": "label",
+                      "text": "CPU, memory & I/O",
+                      "font": {
+                        "size": 11,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor"
+                    }
+                  ],
+                  "direction": "vertical",
+                  "spacing": 1,
+                  "constraints": {
+                    "region": "centre"
+                  }
+                },
+                {
+                  "type": "label",
+                  "text": "Sampling…",
+                  "font": {
+                    "size": 11,
+                    "weight": "regular"
+                  },
+                  "colour": "secondaryLabelColor",
+                  "textalign": "right",
+                  "constraints": {
+                    "region": "right",
+                    "size": {
+                      "width": 150
+                    }
+                  },
+                  "id": "liveStatus"
+                }
+              ],
+              "constraints": {
+                "size": {
+                  "height": 38
+                }
+              }
+            },
+            {
+              "type": "view",
+              "layout": "inline",
+              "components": [
+                {
+                  "type": "label",
+                  "text": "Reading memory pressure…",
+                  "font": {
+                    "size": 13,
+                    "weight": "semibold"
+                  },
+                  "colour": "systemOrangeColor",
+                  "id": "statusTitle"
+                },
+                {
+                  "type": "label",
+                  "text": "First sample arrives in about one second.",
+                  "font": {
+                    "size": 11,
+                    "weight": "regular"
+                  },
+                  "colour": "secondaryLabelColor",
+                  "id": "statusDetail"
+                }
+              ],
+              "direction": "vertical",
+              "spacing": 4,
+              "padding": 10,
+              "cornerradius": 8,
+              "background": "controlBackgroundColor",
+              "border": {
+                "width": 1,
+                "colour": "separatorColor"
+              }
+            },
+            {
+              "type": "view",
+              "layout": "grid",
+              "components": [
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "components": [
+                    {
+                      "type": "label",
+                      "text": "CPU",
+                      "font": {
+                        "size": 11,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor"
+                    },
+                    {
+                      "type": "label",
+                      "text": "—",
+                      "font": {
+                        "size": 20,
+                        "weight": "semibold"
+                      },
+                      "colour": "labelColor",
+                      "id": "cpuValue"
+                    },
+                    {
+                      "type": "progress",
+                      "id": "cpuBar",
+                      "progress": 0,
+                      "thickness": 4,
+                      "colour": "labelColor",
+                      "constraints": {
+                        "size": {
+                          "height": 8
+                        }
+                      }
+                    },
+                    {
+                      "type": "label",
+                      "text": "Sampling…",
+                      "font": {
+                        "size": 10,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor",
+                      "id": "cpuDetail"
+                    }
+                  ],
+                  "direction": "vertical",
+                  "spacing": 5,
+                  "padding": 10,
+                  "constraints": {
+                    "size": {
+                      "height": 96
+                    }
+                  }
+                },
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "components": [
+                    {
+                      "type": "label",
+                      "text": "Compressed",
+                      "font": {
+                        "size": 11,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor"
+                    },
+                    {
+                      "type": "label",
+                      "text": "—",
+                      "font": {
+                        "size": 20,
+                        "weight": "semibold"
+                      },
+                      "colour": "labelColor",
+                      "id": "memoryValue"
+                    },
+                    {
+                      "type": "progress",
+                      "id": "memoryBar",
+                      "progress": 0,
+                      "thickness": 4,
+                      "colour": "labelColor",
+                      "constraints": {
+                        "size": {
+                          "height": 8
+                        }
+                      }
+                    },
+                    {
+                      "type": "label",
+                      "text": "Sampling…",
+                      "font": {
+                        "size": 10,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor",
+                      "id": "memoryDetail"
+                    }
+                  ],
+                  "direction": "vertical",
+                  "spacing": 5,
+                  "padding": 10,
+                  "constraints": {
+                    "size": {
+                      "height": 96
+                    }
+                  }
+                },
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "components": [
+                    {
+                      "type": "label",
+                      "text": "Swap used",
+                      "font": {
+                        "size": 11,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor"
+                    },
+                    {
+                      "type": "label",
+                      "text": "—",
+                      "font": {
+                        "size": 20,
+                        "weight": "semibold"
+                      },
+                      "colour": "labelColor",
+                      "id": "swapValue"
+                    },
+                    {
+                      "type": "view",
+                      "layout": "inline",
+                      "components": [],
+                      "constraints": {
+                        "size": {
+                          "height": 8
+                        }
+                      }
+                    },
+                    {
+                      "type": "label",
+                      "text": "Sampling…",
+                      "font": {
+                        "size": 10,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor",
+                      "id": "swapDetail"
+                    }
+                  ],
+                  "direction": "vertical",
+                  "spacing": 5,
+                  "padding": 10,
+                  "constraints": {
+                    "size": {
+                      "height": 96
+                    }
+                  }
+                },
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "components": [
+                    {
+                      "type": "label",
+                      "text": "Writes",
+                      "font": {
+                        "size": 11,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor"
+                    },
+                    {
+                      "type": "label",
+                      "text": "—",
+                      "font": {
+                        "size": 20,
+                        "weight": "semibold"
+                      },
+                      "colour": "labelColor",
+                      "id": "writesValue"
+                    },
+                    {
+                      "type": "view",
+                      "layout": "inline",
+                      "components": [],
+                      "constraints": {
+                        "size": {
+                          "height": 8
+                        }
+                      }
+                    },
+                    {
+                      "type": "label",
+                      "text": "Sampling…",
+                      "font": {
+                        "size": 10,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor",
+                      "id": "writesDetail"
+                    }
+                  ],
+                  "direction": "vertical",
+                  "spacing": 5,
+                  "padding": 10,
+                  "constraints": {
+                    "size": {
+                      "height": 96
+                    }
+                  }
+                }
+              ],
+              "cols": 4,
+              "rows": 1,
+              "spacing": 8,
+              "border": {
+                "width": 1,
+                "colour": "separatorColor"
+              },
+              "cornerradius": 6
+            },
+            {
+              "type": "view",
+              "layout": "border",
+              "components": [
+                {
+                  "type": "label",
+                  "text": "Processes · memory ↓",
+                  "font": {
+                    "size": 13,
+                    "weight": "semibold"
+                  },
+                  "colour": "labelColor",
+                  "constraints": {
+                    "region": "centre"
+                  },
+                  "id": "processTitle"
+                },
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "components": [
+                    {
+                      "type": "view",
+                      "layout": "stack",
+                      "components": [
+                        {
+                          "type": "button",
+                          "id": "sortCPU",
+                          "text": "CPU",
+                          "bordered": false,
+                          "shortcut": "⌘1",
+                          "font": {
+                            "size": 12,
+                            "weight": "medium"
+                          },
+                          "contenttintcolour": "secondaryLabelColor",
+                          "tooltip": "Sort processes by cpu (⌘1)",
+                          "events": [
+                            {
+                              "triggers": "actioned",
+                              "action": {
+                                "type": "json",
+                                "src": {
+                                  "update": {
+                                    "ids": {
+                                      "sortCPUTab": {
+                                        "background": "controlBackgroundColor",
+                                        "border": {
+                                          "width": 1,
+                                          "colour": "separatorColor"
+                                        }
+                                      },
+                                      "sortMemoryTab": {
+                                        "background": null,
+                                        "border": {
+                                          "width": 0,
+                                          "colour": "separatorColor"
+                                        }
+                                      },
+                                      "sortWritesTab": {
+                                        "background": null,
+                                        "border": {
+                                          "width": 0,
+                                          "colour": "separatorColor"
+                                        }
+                                      },
+                                      "processTitle": {
+                                        "text": "Sorting by cpu…"
+                                      }
+                                    }
+                                  },
+                                  "pulse": {
+                                    "args": [
+                                      "--alfred",
+                                      "cpu_percent"
+                                    ],
+                                    "now": true
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "id": "sortCPUTab",
+                      "padding": 2,
+                      "cornerradius": 5,
+                      "background": null,
+                      "constraints": {
+                        "size": {
+                          "width": 78,
+                          "height": 30
+                        }
+                      }
+                    },
+                    {
+                      "type": "view",
+                      "layout": "stack",
+                      "components": [
+                        {
+                          "type": "button",
+                          "id": "sortMemory",
+                          "text": "Memory",
+                          "bordered": false,
+                          "shortcut": "⌘2",
+                          "font": {
+                            "size": 12,
+                            "weight": "medium"
+                          },
+                          "contenttintcolour": "secondaryLabelColor",
+                          "tooltip": "Sort processes by memory (⌘2)",
+                          "events": [
+                            {
+                              "triggers": "actioned",
+                              "action": {
+                                "type": "json",
+                                "src": {
+                                  "update": {
+                                    "ids": {
+                                      "sortCPUTab": {
+                                        "background": null,
+                                        "border": {
+                                          "width": 0,
+                                          "colour": "separatorColor"
+                                        }
+                                      },
+                                      "sortMemoryTab": {
+                                        "background": "controlBackgroundColor",
+                                        "border": {
+                                          "width": 1,
+                                          "colour": "separatorColor"
+                                        }
+                                      },
+                                      "sortWritesTab": {
+                                        "background": null,
+                                        "border": {
+                                          "width": 0,
+                                          "colour": "separatorColor"
+                                        }
+                                      },
+                                      "processTitle": {
+                                        "text": "Sorting by memory…"
+                                      }
+                                    }
+                                  },
+                                  "pulse": {
+                                    "args": [
+                                      "--alfred",
+                                      "footprint_bytes"
+                                    ],
+                                    "now": true
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "id": "sortMemoryTab",
+                      "padding": 2,
+                      "cornerradius": 5,
+                      "background": "controlBackgroundColor",
+                      "constraints": {
+                        "size": {
+                          "width": 78,
+                          "height": 30
+                        }
+                      }
+                    },
+                    {
+                      "type": "view",
+                      "layout": "stack",
+                      "components": [
+                        {
+                          "type": "button",
+                          "id": "sortWrites",
+                          "text": "Writes",
+                          "bordered": false,
+                          "shortcut": "⌘3",
+                          "font": {
+                            "size": 12,
+                            "weight": "medium"
+                          },
+                          "contenttintcolour": "secondaryLabelColor",
+                          "tooltip": "Sort processes by writes (⌘3)",
+                          "events": [
+                            {
+                              "triggers": "actioned",
+                              "action": {
+                                "type": "json",
+                                "src": {
+                                  "update": {
+                                    "ids": {
+                                      "sortCPUTab": {
+                                        "background": null,
+                                        "border": {
+                                          "width": 0,
+                                          "colour": "separatorColor"
+                                        }
+                                      },
+                                      "sortMemoryTab": {
+                                        "background": null,
+                                        "border": {
+                                          "width": 0,
+                                          "colour": "separatorColor"
+                                        }
+                                      },
+                                      "sortWritesTab": {
+                                        "background": "controlBackgroundColor",
+                                        "border": {
+                                          "width": 1,
+                                          "colour": "separatorColor"
+                                        }
+                                      },
+                                      "processTitle": {
+                                        "text": "Sorting by writes…"
+                                      }
+                                    }
+                                  },
+                                  "pulse": {
+                                    "args": [
+                                      "--alfred",
+                                      "disk_write_bytes_per_second"
+                                    ],
+                                    "now": true
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "id": "sortWritesTab",
+                      "padding": 2,
+                      "cornerradius": 5,
+                      "background": null,
+                      "constraints": {
+                        "size": {
+                          "width": 78,
+                          "height": 30
+                        }
+                      }
+                    }
+                  ],
+                  "spacing": 2,
+                  "padding": 3,
+                  "cornerradius": 7,
+                  "background": "#80808022",
+                  "constraints": {
+                    "region": "right"
+                  }
+                }
+              ],
+              "constraints": {
+                "size": {
+                  "height": 36
+                }
+              }
+            },
+            {
+              "type": "view",
+              "layout": "border",
+              "components": [
+                {
+                  "type": "label",
+                  "text": "PROCESS / PID",
+                  "font": {
+                    "size": 10,
+                    "weight": "regular"
+                  },
+                  "colour": "secondaryLabelColor",
+                  "constraints": {
+                    "region": "centre"
+                  }
+                },
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "components": [
+                    {
+                      "type": "label",
+                      "text": "CPU",
+                      "font": {
+                        "size": 10,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor",
+                      "textalign": "right",
+                      "constraints": {
+                        "size": {
+                          "width": 72
+                        }
+                      }
+                    },
+                    {
+                      "type": "label",
+                      "text": "Footprint",
+                      "font": {
+                        "size": 10,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor",
+                      "textalign": "right",
+                      "constraints": {
+                        "size": {
+                          "width": 96
+                        }
+                      }
+                    },
+                    {
+                      "type": "label",
+                      "text": "MiB/s writes",
+                      "font": {
+                        "size": 10,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor",
+                      "textalign": "right",
+                      "constraints": {
+                        "size": {
+                          "width": 88
+                        }
+                      }
+                    }
+                  ],
+                  "spacing": 8,
+                  "constraints": {
+                    "region": "right"
+                  }
+                }
+              ],
+              "padding": 6,
+              "constraints": {
+                "size": {
+                  "height": 24
+                }
+              }
+            }
+          ],
+          "direction": "vertical",
+          "spacing": 10,
+          "constraints": {
+            "region": "top"
+          }
+        },
+        {
+          "id": "processes",
+          "type": "dataview",
+          "placeholder": "Sampling process activity…",
+          "constraints": {
+            "region": "centre"
+          },
+          "cell": {
+            "height": 42,
+            "root": {
+              "type": "view",
+              "layout": "border",
+              "components": [
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "components": [
+                    {
+                      "type": "label",
+                      "text": "",
+                      "font": {
+                        "size": 12,
+                        "weight": "medium"
+                      },
+                      "colour": "labelColor",
+                      "id": "processName"
+                    },
+                    {
+                      "type": "label",
+                      "text": "",
+                      "font": {
+                        "size": 10,
+                        "weight": "regular"
+                      },
+                      "colour": "secondaryLabelColor",
+                      "id": "processPID"
+                    }
+                  ],
+                  "direction": "vertical",
+                  "spacing": 2,
+                  "constraints": {
+                    "region": "centre"
+                  }
+                },
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "components": [
+                    {
+                      "type": "label",
+                      "text": "—",
+                      "font": {
+                        "size": 12,
+                        "weight": "regular"
+                      },
+                      "colour": "labelColor",
+                      "textalign": "right",
+                      "constraints": {
+                        "size": {
+                          "width": 72
+                        }
+                      },
+                      "id": "processCPU"
+                    },
+                    {
+                      "type": "label",
+                      "text": "—",
+                      "font": {
+                        "size": 12,
+                        "weight": "regular"
+                      },
+                      "colour": "labelColor",
+                      "textalign": "right",
+                      "constraints": {
+                        "size": {
+                          "width": 96
+                        }
+                      },
+                      "id": "processMemory"
+                    },
+                    {
+                      "type": "label",
+                      "text": "—",
+                      "font": {
+                        "size": 12,
+                        "weight": "regular"
+                      },
+                      "colour": "labelColor",
+                      "textalign": "right",
+                      "constraints": {
+                        "size": {
+                          "width": 88
+                        }
+                      },
+                      "id": "processWrites"
+                    }
+                  ],
+                  "spacing": 8,
+                  "constraints": {
+                    "region": "right"
+                  }
+                }
+              ],
+              "padding": 6
+            }
+          },
+          "behaviour": {
+            "selection": {
+              "allowempty": true
+            }
+          },
+          "data": {
+            "type": "basic",
+            "src": []
+          }
+        },
+        {
+          "type": "view",
+          "layout": "inline",
+          "components": [
+            {
+              "type": "label",
+              "text": "",
+              "font": {
+                "size": 10,
+                "weight": "regular"
+              },
+              "colour": "secondaryLabelColor",
+              "id": "coverage"
+            },
+            {
+              "type": "label",
+              "text": "Footprint includes compressed/swapped allocations, not resident RAM. CPU: 100% = one core.",
+              "font": {
+                "size": 10,
+                "weight": "regular"
+              },
+              "colour": "secondaryLabelColor",
+              "linebreak": "wordwrap"
+            },
+            {
+              "type": "label",
+              "text": "",
+              "font": {
+                "size": 10,
+                "weight": "regular"
+              },
+              "colour": "secondaryLabelColor",
+              "id": "sampleNote"
+            }
+          ],
+          "direction": "vertical",
+          "spacing": 5,
+          "constraints": {
+            "region": "bottom",
+            "size": {
+              "height": 62
+            }
+          }
+        }
+      ],
+      "spacing": 8
     }
   }
 }
