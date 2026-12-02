@@ -1,8 +1,8 @@
 {
-  "bundleid": "dev.nakamadevs.mac-scope",
-  "pulse": { "src": "mac-scope", "args": ["--alfred"], "now": true, "interval": 4, "intervalmode": "delay" },
+  "bundleid": "dev.nakamadevs.myaku",
+  "pulse": { "src": "myaku", "args": ["--alfred"], "now": true, "interval": 4, "intervalmode": "delay" },
   "window": {
-    "title": "Mac Scope",
+    "title": "Myaku",
     "padding": 12,
     "size": { "width": 840, "height": 720 },
     "root": {
@@ -15,7 +15,7 @@
         "id": "report", "type": "markdownarea",
         "constraints": { "region": "centre" },
         "behaviour": { "scroll": "auto", "mode": "replace" },
-        "text": "# Mac Scope\n\nSampling CPU, memory and disk activity…"
+        "text": "# Myaku\n\nSampling CPU, memory and disk activity…"
       }]
     }
   }

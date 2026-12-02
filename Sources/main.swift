@@ -87,7 +87,7 @@ func markdown(_ r: [String: Any]) -> String {
     let cpu = r["cpu"] as! [String: Any], mem = r["memory"] as! [String: Any], coverage = r["coverage"] as! [String: Any]
     let rows = r["processes"] as! [[String: Any]]
     func number(_ value: Any?) -> Double { (value as? NSNumber)?.doubleValue ?? 0 }
-    var text = "# Mac Scope\n\n\(r["timestamp"]!) · \(coverage["enumerated_processes"]!) processes\n\n"
+    var text = "# Myaku\n\n\(r["timestamp"]!) · \(coverage["enumerated_processes"]!) processes\n\n"
     text += String(format: "**CPU:** %.1f%% busy · **Memory pressure:** %@\n\n", number(cpu["busy_percent"]), mem["pressure"] as! String)
     text += "**RAM:** \(gib(number(mem["total_bytes"]))) · **Compressed:** \(gib(number(mem["compressed_physical_bytes"]))) · **Swap used:** \(mem["swap_used_bytes"] is NSNull ? "unavailable" : gib(number(mem["swap_used_bytes"])))\n\n"
     text += String(format: "**Swap traffic:** %.2f MiB/s in · %.2f MiB/s out\n\n", number(mem["swapin_bytes_per_second"]) / 1048576, number(mem["swapout_bytes_per_second"]) / 1048576)
@@ -106,10 +106,10 @@ func markdown(_ r: [String: Any]) -> String {
 let args = Array(CommandLine.arguments.dropFirst())
 let valid = ["--help", "--watch", "--alfred", "--markdown"]
 if args.contains(where: { !valid.contains($0) }) || Set(args).count != args.count || args.filter({ $0 != "--help" }).count > 1 {
-    fputs("Use mac-scope [--watch | --alfred | --markdown | --help]\n", stderr); exit(2)
+    fputs("Use myaku [--watch | --alfred | --markdown | --help]\n", stderr); exit(2)
 }
 if args.contains("--help") {
-    print("mac-scope: JSON snapshot (default), --watch: 1-second JSONL samples until Ctrl-C, --alfred: UI JSON actions, --markdown: readable report. No root required; restricted processes are excluded."); exit(0)
+    print("myaku: JSON snapshot (default), --watch: 1-second JSONL samples until Ctrl-C, --alfred: UI JSON actions, --markdown: readable report. No root required; restricted processes are excluded."); exit(0)
 }
 do {
     var before = try takeSample()
@@ -127,5 +127,5 @@ do {
     } while args.contains("--watch")
 } catch {
     if args.contains("--alfred"), let json = try? encode(["update": ["ids": ["report": ["text": "# Sampling failed\n\n\(error.localizedDescription)"]]]]) { print(json) }
-    fputs("mac-scope: \(error)\n", stderr); exit(1)
+    fputs("myaku: \(error)\n", stderr); exit(1)
 }

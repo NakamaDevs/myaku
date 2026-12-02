@@ -1,7 +1,10 @@
 .build/
 bin/
-MacScope.alfredui/mac-scope
+Myaku.alfredui/myaku
 *.jsonl
 snapshot.json
 samples.json
 .DS_Store
+dist/
+__pycache__/
+*.pyc

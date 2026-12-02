@@ -11,30 +11,46 @@ depends = ["doctor"]
 run = "sh build.sh"
 
 [tasks.setup]
-description = "Check prerequisites and build everything locally"
+description = "Build and install or update Myaku in Alfred"
+depends = ["install"]
+run = "echo 'Myaku is ready. Open Alfred and type myaku, or run: mise run'"
+
+[tasks.package]
+description = "Build an importable Alfred workflow in dist/"
 depends = ["build"]
-run = "echo 'Mac Scope is ready. Run: mise run'"
+run = "python3 scripts/workflow.py package"
+
+[tasks.install]
+description = "Install or update only Myaku's workflow in Alfred, with backup"
+alias = ["update"]
+depends = ["build"]
+run = "python3 scripts/workflow.py install"
 
 [tasks.default]
-description = "Build and launch the live Alfred 6 monitor"
+description = "Install or update Myaku and trigger it inside Alfred"
 alias = ["ui"]
 depends = ["setup"]
+run = "open 'alfred://runtrigger/dev.nakamadevs.myaku/show/'"
+
+[tasks.standalone]
+description = "Preview the UI in a standalone Alfred host window"
+depends = ["build"]
 run = "sh launch-ui.sh"
 
 [tasks.snapshot]
 description = "Print one JSON snapshot to stdout"
 depends = ["build"]
-run = "./bin/mac-scope"
+run = "./bin/myaku"
 
 [tasks.watch]
 description = "Stream JSONL samples until Ctrl-C"
 depends = ["build"]
-run = "./bin/mac-scope --watch"
+run = "./bin/myaku --watch"
 
 [tasks.report]
 description = "Print a readable Markdown snapshot"
 depends = ["build"]
-run = "./bin/mac-scope --markdown"
+run = "./bin/myaku --markdown"
 
 [tasks.test]
 description = "Validate native counter units, JSON, streaming and UI actions"
@@ -43,4 +59,5 @@ run = [
   "xcrun clang -O2 Sources/Counters.c tests/counters.c -o .build/test-counters",
   ".build/test-counters",
   "python3 tests/smoke.py",
+  "python3 tests/workflow.py",
 ]

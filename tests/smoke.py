@@ -4,7 +4,7 @@ import pathlib
 import subprocess
 
 root = pathlib.Path(__file__).resolve().parents[1]
-binary = str(root / "bin/mac-scope")
+binary = str(root / "bin/myaku")
 snapshot = json.loads(subprocess.check_output([binary], timeout=30))
 assert snapshot["schema_version"] == 1
 assert snapshot["sample_seconds"] >= 1
@@ -15,7 +15,7 @@ for row in snapshot["processes"]:
     for key in ("cpu_percent", "disk_read_bytes_per_second", "disk_write_bytes_per_second"):
         assert row[key] is None or math.isfinite(row[key]) and row[key] >= 0
 action = json.loads(subprocess.check_output([binary, "--alfred"], timeout=30))
-assert "Mac Scope" in action["update"]["ids"]["report"]["text"]
+assert "Myaku" in action["update"]["ids"]["report"]["text"]
 assert 0 <= action["update"]["ids"]["cpuBar"]["progress"] <= 1
 with subprocess.Popen([binary, "--watch"], stdout=subprocess.PIPE, text=True) as watch:
     try:

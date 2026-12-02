@@ -1,30 +1,32 @@
-# Mac Scope
+# Myaku
 
-Small macOS monitor: compiled Swift CLI with a C bridge to Mach, sysctl and libproc; Alfred 6 native UI from the same data. No dependencies, daemon, network requests, root requirement, or process control. Sampling runs only while requested.
+Myaku (脈, “pulse”) is a local Mac resource monitor that lives inside Alfred 6. Type `myaku` in Alfred and press Return. A compiled Swift CLI with a C bridge to Mach, sysctl and libproc provides the same metrics as JSON. No runtime dependencies, daemon, network requests, root requirement, or process control. Sampling runs only while requested.
 
 ## Quick start
 
 Requires macOS, [mise](https://mise.jdx.dev/), and Xcode or Apple's Command Line Tools (`xcode-select --install`). The graphical monitor also requires Alfred 6. The CLI works independently of Alfred.
 
 ```sh
-git clone https://github.com/nakamadevs/mac-scope.git
-cd mac-scope
+git clone https://github.com/nakamadevs/myaku.git
+cd myaku
 mise trust
 mise install
 mise run setup
 mise run
 ```
 
-`mise install` installs the pinned Python used for validation. Swift, Clang and the macOS SDK come from the Apple toolchain; setup checks them rather than downloading a separate Swift distribution. `mise run setup` builds the CLI and embeds it in the UI package. `mise run` (also `mise run ui`) checks, builds and launches the monitor in one task, including on the first run.
+`mise install` installs the pinned Python used for packaging, installation and validation. Swift, Clang and the macOS SDK come from the Apple toolchain. `mise run setup` checks the toolchain, builds the CLI, and installs the keyword workflow directly in Alfred. Then open Alfred, type `myaku`, and press Return. `mise run` (also `mise run ui`) installs or updates the workflow and triggers it inside Alfred in one task.
 
 ```sh
 mise run --quiet snapshot > snapshot.json
 mise run --quiet watch > samples.jsonl  # Ctrl-C stops
 mise run report
 mise run test
+mise run install  # Install or update the Alfred workflow (alias: mise run update)
+mise run package # Produce dist/Myaku.alfredworkflow for manual import
 ```
 
-Task diagnostics go to stderr; snapshot/watch stdout contains only JSON/JSONL. Exports remain local and are ignored by Git. If Alfred is installed elsewhere, set `ALFRED_APP_PATH` to its `.app` path. No workflow installation is required for the standalone window.
+Task diagnostics go to stderr; snapshot/watch stdout contains only JSON/JSONL. Exports remain local and are ignored by Git.
 
 Default snapshot takes approximately one second. Watch retains a baseline in memory and emits one JSON object per sample, about once per second plus collection overhead. Alfred samples for one second, then waits four seconds before the next sample. It measures those sampling windows, not all activity between refreshes. There is no background history unless you record JSONL yourself.
 
@@ -32,9 +34,13 @@ Default snapshot takes approximately one second. Watch retains a baseline in mem
 
 ## Use inside Alfred
 
-Requires Alfred 6 and workflow access. Create a blank workflow, connect a Keyword Input (e.g. `macscope`, No Argument) to an Alfred UI object. Copy the built `MacScope.alfredui` folder into the workflow, and select it in that object. Choose Open within Alfred or Launch Externally. The CLI is embedded in the package by `build.sh`.
+Requires Alfred 6 with Powerpack workflow access. `mise run install` builds, packages, and installs or updates the workflow by its bundle ID (`dev.nakamadevs.myaku`). It uses Alfred's default workflows directory or its configured sync folder. Set `ALFRED_WORKFLOWS_DIR` for a custom workflows directory. An unrecognized target or duplicate installation causes an error rather than an overwrite.
 
-`launch-ui.sh` opens the package with the installed Alfred 6 UI host as a standalone native window. It does not install or modify workflows.
+Updates back up the previous workflow under `.build/workflow-backups/`, preserve its disabled state, variables and user-added files, and replace only managed metadata and UI files. Keyword and UI object definitions are maintained by the installer. Other workflows are untouched. A manually imported Myaku workflow is also found by bundle ID and updated.
+
+For manual installation, run `mise run package` and open `dist/Myaku.alfredworkflow`. The workflow includes a `myaku` keyword and a `show` external trigger, both connected to an Alfred UI object configured to open within Alfred. `mise run` uses Alfred's documented external-trigger URL.
+
+`mise run standalone` is an optional development preview in Alfred's external UI host. If Alfred is installed elsewhere, set `ALFRED_APP_PATH` to its `.app` path for that preview.
 
 ## What the data means
 

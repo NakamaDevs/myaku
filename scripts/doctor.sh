@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 if [ "$(uname -s)" != Darwin ]; then
-  echo 'Mac Scope requires macOS.' >&2
+  echo 'Myaku requires macOS.' >&2
   exit 1
 fi
 if ! xcrun --find clang >/dev/null 2>&1 || ! xcrun --find swiftc >/dev/null 2>&1 || ! xcrun --show-sdk-path >/dev/null 2>&1; then

@@ -6,4 +6,4 @@ if [ ! -x "$host" ]; then
   echo 'Alfred 6 UI host was not found. Install Alfred 6 or set ALFRED_APP_PATH to its .app path.' >&2
   exit 1
 fi
-exec "$host" "$PWD/MacScope.alfredui"
+exec "$host" "$PWD/Myaku.alfredui"
