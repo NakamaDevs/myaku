@@ -94,7 +94,7 @@ header = view(
     [
         view(
             [
-                label("Myaku", size=16, weight="semibold"),
+                label("Myaku", "appName", size=16, weight="semibold"),
                 label("CPU, memory & I/O", size=11, colour="secondaryLabelColor"),
             ],
             direction="vertical",

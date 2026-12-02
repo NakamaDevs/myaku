@@ -55,7 +55,7 @@ depends = ["build"]
 run = "python3 scripts/release.py build"
 
 [tasks."release:publish"]
-description = "Publish tested artifacts, changelog and deployment record from main"
+description = "Publish tested stable/RC artifacts, changelog and deployment record"
 run = "python3 scripts/release.py publish"
 
 [tasks.doctor]
@@ -70,7 +70,7 @@ run = "sh build.sh"
 [tasks.setup]
 description = "Build and install or update Myaku in Alfred"
 depends = ["install"]
-run = "echo 'Myaku is ready. Open Alfred and type myaku, or run: mise run'"
+run = "echo 'Myaku is installed for this checkout channel. Run: mise run'"
 
 [tasks.package]
 description = "Build an importable Alfred workflow in dist/"
@@ -83,11 +83,31 @@ alias = ["update"]
 depends = ["build"]
 run = "python3 scripts/workflow.py install"
 
+[tasks."install:latest"]
+description = "Install the latest stable GitHub release into Alfred, with checksum verification"
+run = "python3 scripts/update.py install --channel stable"
+
+[tasks."install:rc"]
+description = "Install the latest dev prerelease alongside stable Myaku"
+run = "python3 scripts/update.py install --channel rc"
+
+[tasks."version:check"]
+description = "Compare the installed Alfred workflow with the latest stable release"
+run = "python3 scripts/update.py check --channel stable"
+
+[tasks."version:rc"]
+description = "Compare installed Myaku RC with the latest dev prerelease"
+run = "python3 scripts/update.py check --channel rc"
+
+[tasks.dev]
+description = "Watch files, rebuild when needed, and reopen Myaku RC inside Alfred"
+run = "python3 scripts/dev.py"
+
 [tasks.default]
 description = "Install or update Myaku and trigger it inside Alfred"
 alias = ["ui"]
 depends = ["setup"]
-run = "open 'alfred://runtrigger/dev.nakamadevs.myaku/show/'"
+run = "python3 scripts/open-ui.py"
 
 [tasks.standalone]
 description = "Preview the UI in a standalone Alfred host window"
@@ -118,4 +138,5 @@ run = [
   "python3 tests/smoke.py",
   "python3 tests/workflow.py",
   "python3 tests/release.py",
+  "python3 tests/update.py",
 ]

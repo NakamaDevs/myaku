@@ -3,14 +3,15 @@ name: CI and release
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  MYAKU_VERSION: 0.1.${{ github.run_number }}
+  MYAKU_CHANNEL: ${{ github.ref == 'refs/heads/dev' && 'rc' || 'stable' }}
+  MYAKU_VERSION: 0.1.${{ github.run_number }}${{ github.ref == 'refs/heads/dev' && format('-rc.{0}', github.run_number) || '' }}
 
 jobs:
   check:
@@ -52,11 +53,11 @@ jobs:
   publish:
     name: Publish release
     needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && github.event_name != 'pull_request'
     runs-on: macos-15
     timeout-minutes: 10
     concurrency:
-      group: publish-main
+      group: publish-${{ github.ref }}
       cancel-in-progress: false
     permissions:
       contents: write

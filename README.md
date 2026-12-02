@@ -6,6 +6,25 @@ Myaku (脈, “pulse”) helps you see what's keeping your Mac busy. Open Alfred
 
 It reads local macOS counters. It doesn't send data anywhere, run a background service, require root, or stop processes.
 
+[Gallery publishing notes](docs/publishing.md) explain the requirements, current gaps, and why the GitHub installer stays outside the shipped workflow.
+
+## Stable and RC
+
+`main` is the stable channel. `dev` is where we try changes and publish GitHub prereleases. RC installs as **Myaku RC**, with keyword `myaku-rc`, alongside stable **Myaku**, with keyword `myaku`. They have different bundle IDs, so an RC install doesn't replace stable.
+
+```sh
+mise run version:check    # Installed stable version vs GitHub's latest stable release
+mise run install:latest   # Download, verify and install that stable release
+mise run version:rc       # Installed RC version vs the newest dev prerelease
+mise run install:rc       # Download and install RC alongside stable
+```
+
+The release installer checks the manifest and workflow against `SHA256SUMS`, checks the packaged version/channel, and backs up an existing install. It keeps the release's version instead of relabeling it with the checkout's development version. It doesn't compile the collector. These commands use GitHub explicitly; the installed workflow itself makes no network requests and contains no updater.
+
+The new icon and development tools are on `dev` until promoted. Installing an earlier stable release keeps that release's contents; it doesn't quietly add files from the checkout.
+
+For end users, the `.alfredworkflow` download already contains the executable, UI definition, metadata, and icon. They don't need mise, Python, Xcode, or this repo to run it.
+
 ![Myaku inside Alfred 6, showing system metrics and processes ranked by CPU usage](docs/images/myaku-cpu.jpg)
 
 The screenshot shows processes sorted by CPU use. Choose Memory or Writes to change the order. These are readings from one moment, not example values.
@@ -66,9 +85,32 @@ mise run ci            # Formatting, lint and tests, as run in GitHub Actions
 
 Tool versions and commands live in `mise.toml`. Swift style comes from Apple's `swift-format`; C style comes from LLVM's `clang-format`. The config files are `.swift-format`, `.clang-format`, and `pyproject.toml`.
 
+## Working on dev
+
+```sh
+git switch dev
+mise install
+mise run dev
+```
+
+The development task builds and opens Myaku RC once, then watches the source. Swift/C or version changes rebuild the collector. Changes to the UI, icon, or workflow metadata update the RC package without recompiling it. Editing `scripts/ui.py` regenerates the JSON. After each change, the task reopens RC inside Alfred. Ctrl-C stops it. `mise run dev -- --once` does only the initial build/install/open.
+
+This is rebuild-and-reopen, not in-place hot reloading. Alfred's documented `reloadshortcut` only works in the external UI host. The watcher leaves stable alone and takes one initial RC backup rather than making a backup on every save.
+
+Push `dev` to publish an RC. When you choose to promote the tested commit:
+
+```sh
+git switch main
+git merge --ff-only dev
+git push origin main
+git switch dev
+```
+
+That main push builds a normal stable release. It does not rename the app to “GM”, publish a prerelease as latest stable, or submit anything to Alfred Gallery. Don't run the promotion commands until the RC is the version you want to ship.
+
 ## Releases
 
-Pull requests run the checks and build downloads on Apple Silicon and Intel macOS runners. A passing run on `main` publishes a versioned GitHub Release with:
+Pull requests run the checks and build downloads on Apple Silicon and Intel macOS runners. A passing current `main` run publishes a stable release; a passing current `dev` run publishes an RC prerelease. Both contain:
 
 - An `.alfredworkflow` for each architecture.
 - A CLI `.tar.gz` for each architecture.
@@ -76,9 +118,9 @@ Pull requests run the checks and build downloads on Apple Silicon and Intel macO
 - `SHA256SUMS` and a changelog covering commits since the previous release.
 - A GitHub deployment record linking to the published downloads.
 
-The CLI and packaged workflow share the same version. Run `myaku --version` to see the version and source commit. This series uses `0.1.<workflow run number>`; see [Changes](CHANGELOG.md) for numbering and reruns.
+The CLI and packaged workflow share the same version. Run `myaku --version` to see the version and source commit; the view also shows its built version in the footer. Stable uses `0.1.<workflow run number>` and RC adds `-rc.<run number>`. See [Changes](CHANGELOG.md) for numbering and reruns.
 
-The publish job checks that both builds refer to the tested commit and verifies their checksums before uploading. It uploads to a draft first, then publishes. Failed checks leave no public release. If `main` has moved on by the time a run reaches publishing, the newer run handles the release instead.
+The publish job checks that both builds refer to the tested commit and verifies their checksums before uploading. It uploads to a draft first, then publishes. Failed checks leave no public release. If the branch has moved on by publication time, the newer run handles its release instead. RC never replaces GitHub's latest stable release.
 
 Here, deployment means publishing the downloads. CI doesn't connect to your Mac or install into Alfred. Download the workflow matching your Mac and open it to import the release, or keep using `mise run install` to build and install your checkout. Binaries target macOS 14 or later and are ad-hoc signed, not notarized; macOS may require approval when opening a downloaded build.
 
@@ -86,12 +128,12 @@ The workflow uses GitHub's standard hosted runners and its built-in token. It do
 
 ```mermaid
 flowchart LR
-    Change["Pull request or main push"] --> Checks["mise run ci<br/>arm64 and x86_64"]
+    Change["Pull request, main or dev push"] --> Checks["mise run ci<br/>arm64 and x86_64"]
     Checks --> Build["mise run release:build<br/>Versioned workflow and CLI archives"]
-    Build --> Gate{"Passing main run<br/>and current commit?"}
+    Build --> Gate{"Passing main/dev run<br/>and current commit?"}
     Gate -->|Yes| Verify["Verify both builds and checksums"]
     Verify --> Draft["Upload draft release<br/>Downloads and changelog"]
-    Draft --> Publish["Publish GitHub Release<br/>Record deployment result"]
+    Draft --> Publish["Publish stable release or RC prerelease<br/>Record deployment result"]
     Gate -->|No| Artifacts["CI artifacts only"]
 ```
 

@@ -235,7 +235,9 @@ func alfredActions(_ r: [String: Any], sortKey: String) -> [String: Any] {
                 "\(coverage["readable_processes"]!) / \(coverage["enumerated_processes"]!) processes · \(coverage["excluded_processes"]!) inaccessible or exited"
         ],
         "liveStatus": ["text": "Updated \(formatter.string(from: Date()))"],
-        "sampleNote": ["text": "\(sampled) · refresh ≈5s · GPU unavailable"],
+        "sampleNote": [
+            "text": "v\(BuildInfo.version) · \(sampled) · refresh ≈5s · GPU unavailable"
+        ],
     ]
     for (id, sort) in [
         ("sortMemory", "footprint_bytes"), ("sortCPU", "cpu_percent"),

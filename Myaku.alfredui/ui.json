@@ -40,7 +40,8 @@
                         "size": 16,
                         "weight": "semibold"
                       },
-                      "colour": "labelColor"
+                      "colour": "labelColor",
+                      "id": "appName"
                     },
                     {
                       "type": "label",

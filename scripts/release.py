@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import tarfile
 
-from version import ROOT, commit, version
+from version import ROOT, channel, commit, version
 from workflow import package
 
 OUTPUT = ROOT / "dist/release"
@@ -43,6 +43,7 @@ def build():
         archive.add(ROOT / "README.md", arcname="README.md")
     manifest = {
         "version": version(),
+        "channel": channel(),
         "commit": commit(),
         "architecture": arch,
         "minimum_macos": "14.0",
@@ -61,6 +62,9 @@ def verified_assets(directory, expected_version, expected_commit):
         data = json.loads(manifest.read_text())
         if data["version"] != expected_version or data["commit"] != expected_commit:
             raise RuntimeError("Release artifacts contain a different version or commit")
+        expected_channel = "rc" if "-rc." in expected_version else "stable"
+        if data.get("channel", "stable") != expected_channel:
+            raise RuntimeError("Release artifact channel does not match its version")
         arch = data["architecture"]
         if arch not in ("arm64", "x86_64") or arch in architectures:
             raise RuntimeError("Unexpected or duplicate artifact architecture")
@@ -127,6 +131,9 @@ def changelog(previous, sha):
         "## Downloads",
         "",
         "Use `arm64` for Apple Silicon or `x86_64` for Intel. Open the `.alfredworkflow` file to import it into Alfred 6 with Powerpack. The `.tar.gz` contains the standalone CLI.",
+        "RC builds install as Myaku RC (`myaku-rc`) alongside stable Myaku (`myaku`)."
+        if channel() == "rc"
+        else "This is the stable Myaku workflow (`myaku`).",
         "",
         "`SHA256SUMS` covers all downloads and manifests. Binaries are ad-hoc signed, not notarized. Publishing a release does not install it on your Mac.",
         "",
@@ -137,16 +144,19 @@ def changelog(previous, sha):
 
 
 def publish():
+    branch = "dev" if channel() == "rc" else "main"
     if (
         os.environ.get("GITHUB_ACTIONS") != "true"
-        or os.environ.get("GITHUB_REF") != "refs/heads/main"
+        or os.environ.get("GITHUB_REF") != f"refs/heads/{branch}"
     ):
-        raise RuntimeError("Release publication is only allowed from GitHub Actions on main")
+        raise RuntimeError(f"This release channel may only publish from GitHub Actions on {branch}")
     sha = os.environ["GITHUB_SHA"]
     if commit() != sha:
         raise RuntimeError("Checkout does not match the tested commit")
-    if api("commits/main")["sha"] != sha:
-        print("Main has moved on. Keeping CI artifacts; the newer run will publish the release.")
+    if api(f"commits/{branch}")["sha"] != sha:
+        print(
+            f"{branch} has moved on. Keeping CI artifacts; the newer run will publish the release."
+        )
         return
     tag = f"v{version()}"
     assets = verified_assets(OUTPUT, version(), sha)
@@ -162,6 +172,16 @@ def publish():
         print(f"Release {tag} is already published; leaving its downloads unchanged.")
         return
     previous = api("releases/latest", missing_ok=True)
+    if channel() == "rc":
+        candidates = api("releases?per_page=100")
+        previous = next(
+            (
+                r
+                for r in candidates
+                if r["prerelease"] and not r["draft"] and "-rc." in r["tag_name"]
+            ),
+            previous,
+        )
     notes = OUTPUT / "CHANGELOG.md"
     notes.write_text(changelog(previous["tag_name"] if previous else None, sha))
     checksums = OUTPUT / "SHA256SUMS"
@@ -171,7 +191,7 @@ def publish():
         "deployments",
         {
             "ref": sha,
-            "environment": "releases",
+            "environment": "rc" if channel() == "rc" else "releases",
             "auto_merge": False,
             "required_contexts": [],
             "production_environment": False,
@@ -204,7 +224,8 @@ def publish():
             "--repo",
             REPO,
             "--draft=false",
-            "--latest",
+            "--prerelease=true" if channel() == "rc" else "--prerelease=false",
+            "--latest=false" if channel() == "rc" else "--latest=true",
             "--notes-file",
             str(notes),
         )
