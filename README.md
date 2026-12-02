@@ -2,6 +2,10 @@
 
 Myaku (脈, “pulse”) is a local Mac resource monitor that lives inside Alfred 6. Type `myaku` in Alfred and press Return. A compiled Swift CLI with a C bridge to Mach, sysctl and libproc provides the same metrics as JSON. No runtime dependencies, daemon, network requests, root requirement, or process control. Sampling runs only while requested.
 
+![Myaku inside Alfred 6, showing system metrics and processes ranked by CPU usage](docs/images/myaku-cpu.jpg)
+
+CPU ranking in the native Alfred panel. Memory and Writes change the process ranking; the values shown are one captured sample.
+
 ## Quick start
 
 Requires macOS, [mise](https://mise.jdx.dev/), and Xcode or Apple's Command Line Tools (`xcode-select --install`). The graphical monitor also requires Alfred 6. The CLI works independently of Alfred.
@@ -45,6 +49,50 @@ Updates back up the previous workflow under `.build/workflow-backups/`, preserve
 For manual installation, run `mise run package` and open `dist/Myaku.alfredworkflow`. The workflow includes a `myaku` keyword and a `show` external trigger, both connected to an Alfred UI object configured to open within Alfred. `mise run` uses Alfred's documented external-trigger URL.
 
 `mise run standalone` is an optional development preview in Alfred's external UI host. If Alfred is installed elsewhere, set `ALFRED_APP_PATH` to its `.app` path for that preview.
+
+## Architecture
+
+Alfred owns the interface and its refresh lifecycle. A short-lived collector samples macOS counters and returns data; there is no monitoring daemon or network service.
+
+```mermaid
+flowchart TD
+    User["Alfred keyword: myaku"] --> Workflow["Alfred workflow"]
+    Workflow --> UI["Native Alfred UI<br/>Myaku.alfredui/ui.json"]
+    UI -->|"Pulse: refresh or ranking change"| CLI["Swift CLI: myaku --alfred ranking"]
+    CLI --> Bridge["C bridge: Counters.c"]
+    Bridge --> Mach["Mach<br/>CPU ticks and VM statistics"]
+    Bridge --> Sysctl["sysctl<br/>RAM, memory pressure and swap"]
+    Bridge --> Libproc["libproc<br/>Process CPU, footprint and disk I/O"]
+    CLI -->|"JSON Actions"| UI
+    Terminal["Terminal or scripts"] -->|"myaku / myaku --watch"| CLI
+    CLI -->|"JSON snapshot or JSONL stream"| Export["stdout / local export"]
+    Mise["mise run setup / install"] --> Build["Compile CLI and package workflow"]
+    Build --> Install["Find workflow by bundle ID<br/>Back up previous installation"]
+    Install --> Workflow
+```
+
+Each UI refresh measures a new interval. Switching rankings passes an explicit sort argument to the collector, so later refreshes retain that ranking.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Alfred as Alfred UI
+    participant CLI as Swift collector
+    participant OS as macOS counters
+    User->>Alfred: Type myaku and press Return
+    Alfred->>CLI: Pulse: --alfred footprint_bytes
+    CLI->>OS: Read system and process counters
+    Note over CLI: Wait one second
+    CLI->>OS: Read counters again
+    Note over CLI: Compute rates, rank processes,<br/>disclose inaccessible processes
+    CLI-->>Alfred: JSON Actions: metrics, rows, selected state
+    Note over Alfred: Wait four seconds after completion,<br/>then repeat while the view is open
+    User->>Alfred: Choose CPU, Memory or Writes
+    Alfred->>Alfred: Highlight selection immediately
+    Alfred->>CLI: Pulse now with explicit ranking argument
+    CLI->>OS: Sample a new one-second interval
+    CLI-->>Alfred: Update the selected ranking and rows
+```
 
 ## What the data means
 
