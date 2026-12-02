@@ -8,3 +8,4 @@ samples.json
 dist/
 __pycache__/
 *.pyc
+.ruff_cache/

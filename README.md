@@ -2,6 +2,8 @@
 
 Myaku (脈, “pulse”) helps you see what's keeping your Mac busy. Open Alfred, type `myaku`, and press Return to see CPU use, memory pressure, swap activity, and the processes doing the work. You can also get the same readings as JSON from the terminal.
 
+[CI and release](https://github.com/NakamaDevs/myaku/actions/workflows/ci-release.yml) · [Downloads and changelogs](https://github.com/NakamaDevs/myaku/releases)
+
 It reads local macOS counters. It doesn't send data anywhere, run a background service, require root, or stop processes.
 
 ![Myaku inside Alfred 6, showing system metrics and processes ranked by CPU usage](docs/images/myaku-cpu.jpg)
@@ -21,7 +23,7 @@ mise run setup
 mise run
 ```
 
-`mise install` sets up Python for the installer and tests. Swift, Clang, and the macOS SDK come from your Apple developer tools. `mise run setup` builds Myaku and installs the workflow. After that, type `myaku` in Alfred. You can also use `mise run` to build, install or update, and open it in one go.
+`mise install` sets up Python, Apple's `swift-format`, `clang-format`, Ruff, ShellCheck, and actionlint. Swift, Clang, and the macOS SDK come from your Apple developer tools. The formatter is built from the official `swiftlang/swift-format` source with two build jobs, so the first install takes longer. This is Apple's formatter, not Nick Lockwood's SwiftFormat. `mise run setup` builds Myaku and installs the workflow. After that, type `myaku` in Alfred. You can also use `mise run` to build, install or update, and open it in one go.
 
 ```sh
 mise run --quiet snapshot > snapshot.json
@@ -51,6 +53,47 @@ Before an update, the installer saves a backup under `.build/workflow-backups/`.
 To import it manually, run `mise run package` and open `dist/Myaku.alfredworkflow`. Both the `myaku` keyword and the `show` external trigger open the view inside Alfred. `mise run` calls that external trigger.
 
 For development, `mise run standalone` opens the same UI in Alfred's separate host window. Set `ALFRED_APP_PATH` to Alfred's `.app` path if it isn't in `/Applications/Alfred 6.app`.
+
+## Formatting and lint
+
+```sh
+mise install
+mise run format        # Format Swift, C and Python
+mise run format:check  # Check formatting without editing
+mise run lint          # Python, shell, Actions and the Clang static analyzer
+mise run ci            # Formatting, lint and tests, as run in GitHub Actions
+```
+
+Tool versions and commands live in `mise.toml`. Swift style comes from Apple's `swift-format`; C style comes from LLVM's `clang-format`. The config files are `.swift-format`, `.clang-format`, and `pyproject.toml`.
+
+## Releases
+
+Pull requests run the checks and build downloads on Apple Silicon and Intel macOS runners. A passing run on `main` publishes a versioned GitHub Release with:
+
+- An `.alfredworkflow` for each architecture.
+- A CLI `.tar.gz` for each architecture.
+- Build manifests with the source commit, version, architecture, minimum macOS version, and file hashes.
+- `SHA256SUMS` and a changelog covering commits since the previous release.
+- A GitHub deployment record linking to the published downloads.
+
+The CLI and packaged workflow share the same version. Run `myaku --version` to see the version and source commit. This series uses `0.1.<workflow run number>`; see [Changes](CHANGELOG.md) for numbering and reruns.
+
+The publish job checks that both builds refer to the tested commit and verifies their checksums before uploading. It uploads to a draft first, then publishes. Failed checks leave no public release. If `main` has moved on by the time a run reaches publishing, the newer run handles the release instead.
+
+Here, deployment means publishing the downloads. CI doesn't connect to your Mac or install into Alfred. Download the workflow matching your Mac and open it to import the release, or keep using `mise run install` to build and install your checkout. Binaries target macOS 14 or later and are ad-hoc signed, not notarized; macOS may require approval when opening a downloaded build.
+
+The workflow uses GitHub's standard hosted runners and its built-in token. It doesn't need a personal token, signing secret, or a self-hosted runner. Release jobs can write releases and deployment status; check jobs have read-only repository access.
+
+```mermaid
+flowchart LR
+    Change["Pull request or main push"] --> Checks["mise run ci<br/>arm64 and x86_64"]
+    Checks --> Build["mise run release:build<br/>Versioned workflow and CLI archives"]
+    Build --> Gate{"Passing main run<br/>and current commit?"}
+    Gate -->|Yes| Verify["Verify both builds and checksums"]
+    Verify --> Draft["Upload draft release<br/>Downloads and changelog"]
+    Draft --> Publish["Publish GitHub Release<br/>Record deployment result"]
+    Gate -->|No| Artifacts["CI artifacts only"]
+```
 
 ## Architecture
 

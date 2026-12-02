@@ -1,5 +1,62 @@
 [tools]
 python = "3.14.6"
+uv = "0.13.10"
+"pipx:clang-format" = "23.1.5"
+ruff = "0.17.6"
+shellcheck = "0.11.0"
+actionlint = "1.7.12"
+
+[tools."spm:swiftlang/swift-format"]
+version = "602.0.0"
+# Apple's formatter has no upstream binary release. Keep its source build bounded.
+install_command = '''
+set -eu
+swift build -c release --product swift-format --jobs 2 --scratch-path "$PREFIX/build"
+mkdir -p "$PREFIX/bin"
+cp "$PREFIX/build/release/swift-format" "$PREFIX/bin/swift-format"
+'''
+
+[tasks.format]
+description = "Format Swift, C and Python with the pinned tools"
+run = [
+  "swift-format format --in-place --recursive Sources",
+  "clang-format -i Sources/Counters.c Sources/Counters.h tests/counters.c",
+  "ruff check --fix scripts tests",
+  "ruff format scripts tests",
+]
+
+[tasks."format:check"]
+description = "Check formatting without changing files"
+run = [
+  "swift-format lint --strict --recursive Sources",
+  "clang-format --dry-run --Werror Sources/Counters.c Sources/Counters.h tests/counters.c",
+  "ruff format --check scripts tests",
+]
+
+[tasks.lint]
+description = "Check Python, shell, Actions and C analyzer findings"
+depends = ["doctor"]
+run = [
+  "ruff check scripts tests",
+  "shellcheck build.sh launch-ui.sh scripts/*.sh",
+  "actionlint",
+  "mkdir -p .build/analyzer",
+  "xcrun clang --analyze -Wall -Wextra -Werror -o .build/analyzer/counters.plist Sources/Counters.c",
+  "xcrun clang --analyze -Wall -Wextra -Werror -o .build/analyzer/test-counters.plist tests/counters.c",
+]
+
+[tasks.ci]
+description = "Run the same checks used by GitHub Actions"
+run = ["mise run format:check", "mise run lint", "mise run test"]
+
+[tasks."release:build"]
+description = "Package this Mac's architecture, version and checksums for a release"
+depends = ["build"]
+run = "python3 scripts/release.py build"
+
+[tasks."release:publish"]
+description = "Publish tested artifacts, changelog and deployment record from main"
+run = "python3 scripts/release.py publish"
 
 [tasks.doctor]
 description = "Check macOS and the Apple compiler toolchain"
@@ -60,4 +117,5 @@ run = [
   ".build/test-counters",
   "python3 tests/smoke.py",
   "python3 tests/workflow.py",
+  "python3 tests/release.py",
 ]

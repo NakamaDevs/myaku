@@ -1,9 +1,11 @@
 import importlib.util
 import pathlib
 import plistlib
+import sys
 import tempfile
 
 path = pathlib.Path(__file__).resolve().parents[1] / "scripts/workflow.py"
+sys.path.insert(0, str(path.parent))
 spec = importlib.util.spec_from_file_location("workflow", path)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -22,4 +24,6 @@ with tempfile.TemporaryDirectory() as temp:
     assert updated["variables"] == info["variables"]
     assert (target / "user-note.txt").read_text() == "preserve me"
     assert len(list(pathlib.Path(temp).glob("user.workflow.*"))) == 1
-print("PASS: workflow keyword, in-Alfred mode, install/update, backup and user configuration preservation")
+print(
+    "PASS: workflow keyword, in-Alfred mode, install/update, backup and user configuration preservation"
+)
