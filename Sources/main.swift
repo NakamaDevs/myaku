@@ -236,7 +236,8 @@ func alfredActions(_ r: [String: Any], sortKey: String) -> [String: Any] {
         ],
         "liveStatus": ["text": "Updated \(formatter.string(from: Date()))"],
         "sampleNote": [
-            "text": "v\(BuildInfo.version) · \(sampled) · refresh ≈5s · GPU unavailable"
+            "text":
+                "v\(BuildInfo.version) · \(sampled) · refresh ≈5s · history ≤1/min · GPU unavailable"
         ],
     ]
     for (id, sort) in [
@@ -254,17 +255,38 @@ func alfredActions(_ r: [String: Any], sortKey: String) -> [String: Any] {
     }
     return ["update": ["ids": ids]]
 }
+let historyCommands = ["--history-export", "--history-clear"]
+if CommandLine.arguments.count == 2, historyCommands.contains(CommandLine.arguments[1]) {
+    do {
+        let history = History()
+        if CommandLine.arguments[1] == "--history-export" {
+            print(try encode(history.export(), pretty: true))
+        } else {
+            try history.clear()
+            fputs("Myaku history cleared.\n", stderr)
+        }
+        exit(0)
+    } catch {
+        fputs("myaku: \(error.localizedDescription)\n", stderr)
+        exit(1)
+    }
+}
 let originalArgs = Array(CommandLine.arguments.dropFirst())
 let sortKeys = ["footprint_bytes", "cpu_percent", "disk_write_bytes_per_second"]
 let explicitSort =
     originalArgs.count == 2 && originalArgs[0] == "--alfred" && sortKeys.contains(originalArgs[1])
 let sortKey = explicitSort ? originalArgs[1] : "footprint_bytes"
 let args = explicitSort ? ["--alfred"] : originalArgs
-let valid = ["--help", "--version", "--watch", "--alfred", "--markdown"]
+let valid = [
+    "--help", "--version", "--watch", "--alfred", "--markdown", "--history-record",
+    "--history-watch",
+]
 if args.contains(where: { !valid.contains($0) }) || Set(args).count != args.count
     || args.filter({ $0 != "--help" }).count > 1
 {
-    fputs("Use myaku [--watch | --alfred | --markdown | --help]\n", stderr)
+    fputs(
+        "Use myaku [--watch | --alfred | --markdown | --history-record | --history-watch | --history-export | --history-clear | --version | --help]\n",
+        stderr)
     exit(2)
 }
 if args == ["--version"] {
@@ -273,18 +295,36 @@ if args == ["--version"] {
 }
 if args.contains("--help") {
     print(
-        "myaku: JSON snapshot (default), --watch: 1-second JSONL samples until Ctrl-C, --alfred: UI JSON actions, --markdown: readable report. No root required; restricted processes are excluded."
+        "myaku: JSON snapshot (default), --watch: 1-second JSONL samples until Ctrl-C, --alfred: UI JSON actions, --markdown: readable report. History: --history-record saves one bounded snapshot; --history-watch records every minute until Ctrl-C; --history-export prints JSON; --history-clear deletes samples. Alfred saves at most once per minute while open. No root required; restricted processes are excluded."
     )
     exit(0)
 }
 do {
     var before = try takeSample()
+    var first = true
     repeat {
-        Thread.sleep(forTimeInterval: 1)
+        Thread.sleep(forTimeInterval: args.contains("--history-watch") && !first ? 60 : 1)
+        first = false
         let after = try takeSample()
         let result = report(before, after)
         if args.contains("--alfred") {
-            print(try encode(alfredActions(result, sortKey: sortKey)))
+            var actions = alfredActions(result, sortKey: sortKey)
+            do { try History().record(result) } catch {
+                fputs("myaku history: \(error.localizedDescription)\n", stderr)
+                if var update = actions["update"] as? [String: Any],
+                    var ids = update["ids"] as? [String: Any]
+                {
+                    ids["sampleNote"] = [
+                        "text": "History could not be saved. Live values are current."
+                    ]
+                    update["ids"] = ids
+                    actions["update"] = update
+                }
+            }
+            print(try encode(actions))
+        } else if args.contains("--history-record") || args.contains("--history-watch") {
+            let saved = try History().record(result)
+            print(try encode(["saved": saved, "directory": History().directory.path]))
         } else if args.contains("--markdown") {
             print(markdown(result))
         } else {
@@ -292,7 +332,7 @@ do {
         }
         fflush(stdout)
         before = after
-    } while args.contains("--watch")
+    } while args.contains("--watch") || args.contains("--history-watch")
 } catch {
     if args.contains("--alfred"),
         let json = try? encode([

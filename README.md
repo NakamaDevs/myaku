@@ -55,13 +55,31 @@ mise run package # Produce dist/Myaku.alfredworkflow for manual import
 
 Build and task messages go to stderr, so they won't get mixed into your JSON exports. The example export files stay local and are ignored by Git.
 
-A snapshot takes about a second. Watch mode keeps the previous reading in memory and writes a JSON line about once a second, plus the time spent collecting counters. Alfred takes a one-second sample, then waits four seconds before sampling again. Activity between those windows can be missed. To keep a history, record the JSONL stream.
+A snapshot takes about a second. Watch mode keeps the previous reading in memory and writes a JSON line about once a second, plus the time spent collecting counters. Alfred takes a one-second sample, then waits four seconds before sampling again. Activity between those windows can be missed. For bounded history, use the commands below; `--watch` remains an unbounded stream that you manage yourself.
 
 `--alfred` returns instructions for updating the Alfred view. The default CLI output is the metrics JSON. If sampling fails, the CLI reports the error and exits with a nonzero status; the Alfred view shows the failure too.
 
 Use CPU, Memory, or Writes to sort the process list, or press `⌘1`, `⌘2`, or `⌘3`. Switching takes about a second because Myaku collects a new sample. The choice stays selected on later refreshes. The list starts sorted by memory and shows up to eight processes whose counters Myaku could read; scroll to see rows below the visible area.
 
 Claude Design helped with the first layout. We simplified it after trying it in Alfred, taking cues from shadcn/ui's tab controls. Alfred still draws the interface using its native components. There's no React or shadcn runtime. If you're changing the layout, `scripts/ui.py` generates the checked-in UI JSON.
+
+## Local history
+
+While the Alfred view is open, Myaku saves at most one of its displayed one-second samples per minute. Closing the view stops collection. For a longer session without keeping Alfred open:
+
+```sh
+mise run history:record                       # Keep this terminal running; Ctrl-C stops
+mise run --quiet history:export > myaku-history.json
+mise run history:clear                        # Delete saved samples
+```
+
+The standalone executable has the same commands: `myaku --history-watch`, `myaku --history-export`, and `myaku --history-clear`. `--history-record` saves a single sample. Recording from the terminal takes an initial one-second sample, then measures roughly 60-second windows. You don't need a service, agent, API key or network connection. The history feature is on `dev` until a release containing it is published.
+
+Samples live in `~/Library/Application Support/Myaku/history`. Stable and RC share this history. Myaku keeps up to seven days and **10 MiB of JSON**, deleting the oldest samples first. Retention runs when saving or exporting, so files can remain past seven days while Myaku isn't running. The exported file is your copy and isn't managed by retention. Directory/files are restricted to your user; `MYAKU_HISTORY_DIR` overrides the directory for experiments and tests.
+
+Each sample keeps system CPU, memory pressure, compression, swap traffic, process coverage, observed disk totals, and the union of the top five processes for CPU, footprint, reads and writes (at most 20 processes). It includes names and PIDs, but no command arguments, executable paths, environment variables, hostname or serial number. Ordinary JSON snapshots are unchanged. Saving failures don't prevent the live Alfred report from rendering; the footer reports the failure.
+
+The export includes schema versions, UTC timestamps, sample durations, retention settings and interpretation notes. You can hand it to another agent yourself. Myaku doesn't call one or upload the data. There are no historical charts yet. See [Using a history export](docs/history.md) for a suggested analysis request and what the data can actually support.
 
 ## Use inside Alfred
 
@@ -151,6 +169,8 @@ flowchart TD
     Bridge --> Sysctl["sysctl<br/>RAM, memory pressure and swap"]
     Bridge --> Libproc["libproc<br/>Process CPU, footprint and disk I/O"]
     CLI -->|"JSON Actions"| UI
+    CLI -->|"At most once/minute in Alfred"| History["Local bounded history<br/>7 days / 10 MiB"]
+    History -->|"--history-export"| AgentInput["JSON file for your own analysis"]
     Terminal["Terminal or scripts"] -->|"myaku / myaku --watch"| CLI
     CLI -->|"JSON snapshot or JSONL stream"| Export["stdout / local export"]
     Mise["mise run setup / install"] --> Build["Compile CLI and package workflow"]

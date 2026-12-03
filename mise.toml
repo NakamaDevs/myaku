@@ -130,6 +130,7 @@ depends = ["build"]
 run = "./bin/myaku --markdown"
 
 [tasks.test]
+env = { MYAKU_HISTORY_DIR = "{{config_root}}/.build/test-history" }
 description = "Validate native counter units, JSON, streaming and UI actions"
 depends = ["build"]
 run = [
@@ -139,4 +140,20 @@ run = [
   "python3 tests/workflow.py",
   "python3 tests/release.py",
   "python3 tests/update.py",
+  "python3 tests/history.py",
 ]
+
+[tasks."history:record"]
+description = "Record bounded local history once per minute until Ctrl-C"
+depends = ["build"]
+run = "./bin/myaku --history-watch"
+
+[tasks."history:export"]
+description = "Print bounded history as JSON for offline analysis"
+depends = ["build"]
+run = "./bin/myaku --history-export"
+
+[tasks."history:clear"]
+description = "Delete the saved Myaku history samples"
+depends = ["build"]
+run = "./bin/myaku --history-clear"
